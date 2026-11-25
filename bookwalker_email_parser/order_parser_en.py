@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime
 import re
 import zoneinfo
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Optional, override
 
 from .order import Book, Charge, GrantedCoin
 from .order_parser import OrderParser, ParseLogger
@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 
 class EnglishOrderParser(OrderParser):
+    @override
     def _parse_purchased_date(
         self,
         mail: Mail,
@@ -20,6 +21,7 @@ class EnglishOrderParser(OrderParser):
     ) -> Optional[datetime.datetime]:
         return parse_purchased_date(mail.body)
 
+    @override
     def _parse_books(
         self,
         mail: Mail,
@@ -27,6 +29,7 @@ class EnglishOrderParser(OrderParser):
     ) -> list[Book]:
         return parse_books(mail.body, logger)
 
+    @override
     def _parse_discount(
         self,
         mail: Mail,
@@ -36,6 +39,7 @@ class EnglishOrderParser(OrderParser):
             return 0
         return parse_price_with_key("Coupon Discount", mail.body, logger)
 
+    @override
     def _parse_tax(
         self,
         mail: Mail,
@@ -43,6 +47,7 @@ class EnglishOrderParser(OrderParser):
     ) -> int:
         return parse_price_with_key("Tax", mail.body, logger)
 
+    @override
     def _parse_coin_usage(
         self,
         mail: Mail,
@@ -55,6 +60,7 @@ class EnglishOrderParser(OrderParser):
             pattern="Coin Usage[^：]*",
         )
 
+    @override
     def _parse_granted_coins(
         self,
         mail: Mail,
@@ -62,6 +68,7 @@ class EnglishOrderParser(OrderParser):
     ) -> list[GrantedCoin]:
         return parse_granted_coins(mail.body, logger)
 
+    @override
     def _parse_subtotal(
         self,
         mail: Mail,
@@ -69,6 +76,7 @@ class EnglishOrderParser(OrderParser):
     ) -> int:
         return parse_price_with_key("Subtotal", mail.body, logger)
 
+    @override
     def _parse_total_amount(
         self,
         mail: Mail,
@@ -76,6 +84,7 @@ class EnglishOrderParser(OrderParser):
     ) -> int:
         return parse_price_with_key("Total Amount", mail.body, logger)
 
+    @override
     def _parse_total_payment(
         self,
         mail: Mail,
@@ -88,6 +97,7 @@ class EnglishOrderParser(OrderParser):
             pattern="(Payment Total|Total Payment)",
         )
 
+    @override
     def _parse_charge(
         self,
         mail: Mail,
