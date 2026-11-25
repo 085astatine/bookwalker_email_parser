@@ -18,10 +18,10 @@ from .order import (
     Payment,
     load_orders_from_json,
     normalize_title,
-    parse_order,
     save_orders_as_json,
 )
 from .output import output_gnucash, output_json, output_markdown_table, output_titles
+from .parse_order import parse_order
 
 
 def main(
