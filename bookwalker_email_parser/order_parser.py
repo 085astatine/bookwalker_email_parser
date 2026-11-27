@@ -50,13 +50,24 @@ class OrderParser(ABC):
         if mail_type not in ["Payment", "PreOrderPayment"]:
             logger.info("The mail is not a order")
             return None
+        # payment
+        payment = self._parse_payment(mail, logger)
+        if payment is not None:
+            return payment
+        # charge
+        charge = self._parse_charge(mail, logger)
+        if charge is not None:
+            return charge
+        return None
+
+    def _parse_payment(
+        self,
+        mail: Mail,
+        logger: ParseLogger,
+    ) -> Optional[Payment]:
         # books
         books = self._parse_books(mail, logger)
-        # charge
         if not books:
-            charge = self._parse_charge(mail, logger)
-            if charge is not None:
-                return charge
             return None
         # purchased date
         date = self._parse_purchased_date(mail, logger)
