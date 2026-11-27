@@ -60,7 +60,7 @@ class OrderParser(ABC):
         if payment is not None:
             return payment
         # charge
-        charge = self._parse_charge(mail, logger)
+        charge = self._parse_charge(order, mail.date, logger)
         if charge is not None:
             return charge
         return None
@@ -197,6 +197,7 @@ class OrderParser(ABC):
     @abstractmethod
     def _parse_charge(
         self,
-        mail: Mail,
+        order: str,
+        date: datetime.datetime,
         logger: ParseLogger,
     ) -> Optional[Charge]: ...

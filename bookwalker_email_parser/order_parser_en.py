@@ -106,10 +106,11 @@ class EnglishOrderParser(OrderParser):
     @override
     def _parse_charge(
         self,
-        mail: Mail,
+        order: str,
+        date: datetime.datetime,
         logger: ParseLogger,
     ) -> Optional[Charge]:
-        return parse_charge(mail, logger)
+        return parse_charge(order, date, logger)
 
 
 def parse_order(text: str) -> Optional[str]:
@@ -265,14 +266,15 @@ def parse_granted_coins(
 
 
 def parse_charge(
-    mail: Mail,
+    text: str,
+    date: datetime.datetime,
     logger: ParseLogger,
 ) -> Optional[Charge]:
     match = re.search(
         r"^■Item\s*:\s*(?P<item>BOOK☆WALKER (期間限定)?コイン [0-9,]+円分).+$\n*"
         r"^■Amount\s*:\s*(?P<amount>[0-9]+)$\n"
         r"^■Bonus Coin\s*:\s*(?P<bonus_coin>[0-9,]+)$",
-        mail.body.replace("\r\n", "\n"),
+        text,
         flags=re.MULTILINE,
     )
     if match is None:
@@ -281,7 +283,7 @@ def parse_charge(
     item = match.group("item")
     amount = int(match.group("amount"))
     bonus_coin = int(match.group("bonus_coin").replace(",", ""))
-    total_payment = parse_price_with_key("Total Payment", mail.body, logger)
+    total_payment = parse_price_with_key("Total Payment", text, logger)
     logger.info(
         'Charge: "%s" x %d, %d + %d(bonus)',
         item,
@@ -290,7 +292,7 @@ def parse_charge(
         bonus_coin,
     )
     return Charge(
-        date=mail.date,
+        date=date,
         item=item,
         amount=amount,
         coin=total_payment,
