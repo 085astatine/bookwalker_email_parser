@@ -9,7 +9,7 @@ from .order import Book, Charge, GrantedCoin, Payment
 if TYPE_CHECKING:
     import datetime
 
-    from .mail import Mail
+    from .mail import Mail, MailType
 
 
 class ParseLogger(logging.LoggerAdapter):
@@ -50,8 +50,13 @@ class OrderParser(ABC):
         if mail_type not in ["Payment", "PreOrderPayment"]:
             logger.info("The mail is not a order")
             return None
+        # order
+        order = self._parse_order(mail, logger)
+        if order is None:
+            logger.error("The order is not found")
+            return None
         # payment
-        payment = self._parse_payment(mail, logger)
+        payment = self._parse_payment(order, mail_type, mail.date, logger)
         if payment is not None:
             return payment
         # charge
@@ -62,26 +67,28 @@ class OrderParser(ABC):
 
     def _parse_payment(
         self,
-        mail: Mail,
+        order: str,
+        mail_type: MailType,
+        mail_date: datetime.datetime,
         logger: ParseLogger,
     ) -> Optional[Payment]:
         # books
-        books = self._parse_books(mail, logger)
+        books = self._parse_books(order, logger)
         if not books:
             return None
         # purchased date
-        date = self._parse_purchased_date(mail, logger)
+        date = self._parse_purchased_date(order, logger)
         if date is None:
             logger.debug("Failed to parse the purchased date")
-            date = mail.date
+            date = mail_date
         # discount
-        discount = self._parse_discount(mail, logger)
+        discount = self._parse_discount(order, logger) if mail_type == "Payment" else 0
         # tax
-        tax = self._parse_tax(mail, logger)
+        tax = self._parse_tax(order, logger)
         # coin usage
-        coin_usage = self._parse_coin_usage(mail, logger)
+        coin_usage = self._parse_coin_usage(order, logger)
         # granted coins
-        granted_coins = self._parse_granted_coins(mail, logger)
+        granted_coins = self._parse_granted_coins(order, logger)
         # payment
         payment = Payment(
             date=date,
@@ -92,7 +99,7 @@ class OrderParser(ABC):
             granted_coins=granted_coins,
         )
         # check: subtotal
-        subtotal = self._parse_subtotal(mail, logger)
+        subtotal = self._parse_subtotal(order, logger)
         if subtotal != payment.subtotal():
             logger.error(
                 "Subtotals are not equal: %d != %d",
@@ -100,7 +107,7 @@ class OrderParser(ABC):
                 payment.subtotal(),
             )
         # check: total amount
-        total_amount = self._parse_total_amount(mail, logger)
+        total_amount = self._parse_total_amount(order, logger)
         if total_amount != payment.total_amount():
             logger.error(
                 "Total Amounts not equal: %d != %d",
@@ -108,7 +115,7 @@ class OrderParser(ABC):
                 payment.total_amount(),
             )
         # check: total payment
-        total_payment = self._parse_total_payment(mail, logger)
+        total_payment = self._parse_total_payment(order, logger)
         if total_payment != payment.total_payment():
             logger.error(
                 "Total Payments not equal: %d != %d",
@@ -118,65 +125,72 @@ class OrderParser(ABC):
         return payment
 
     @abstractmethod
-    def _parse_purchased_date(
+    def _parse_order(
         self,
         mail: Mail,
+        logger: ParseLogger,
+    ) -> Optional[str]: ...
+
+    @abstractmethod
+    def _parse_purchased_date(
+        self,
+        order: str,
         logger: ParseLogger,
     ) -> Optional[datetime.datetime]: ...
 
     @abstractmethod
     def _parse_books(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> list[Book]: ...
 
     @abstractmethod
     def _parse_discount(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> int: ...
 
     @abstractmethod
     def _parse_tax(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> int: ...
 
     @abstractmethod
     def _parse_coin_usage(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> int: ...
 
     @abstractmethod
     def _parse_granted_coins(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> list[GrantedCoin]: ...
 
     @abstractmethod
     def _parse_subtotal(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> int: ...
 
     @abstractmethod
     def _parse_total_amount(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> int: ...
 
     @abstractmethod
     def _parse_total_payment(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> int: ...
 

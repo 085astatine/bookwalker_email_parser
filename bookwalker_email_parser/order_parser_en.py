@@ -14,48 +14,54 @@ if TYPE_CHECKING:
 
 class EnglishOrderParser(OrderParser):
     @override
-    def _parse_purchased_date(
+    def _parse_order(
         self,
         mail: Mail,
         logger: ParseLogger,
+    ) -> Optional[str]:
+        return parse_order(mail.body)
+
+    @override
+    def _parse_purchased_date(
+        self,
+        order: str,
+        logger: ParseLogger,
     ) -> Optional[datetime.datetime]:
-        return parse_purchased_date(mail.body)
+        return parse_purchased_date(order)
 
     @override
     def _parse_books(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> list[Book]:
-        return parse_books(mail.body, logger)
+        return parse_books(order, logger)
 
     @override
     def _parse_discount(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> int:
-        if mail.type() != "Payment":
-            return 0
-        return parse_price_with_key("Coupon Discount", mail.body, logger)
+        return parse_price_with_key("Coupon Discount", order, logger)
 
     @override
     def _parse_tax(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> int:
-        return parse_price_with_key("Tax", mail.body, logger)
+        return parse_price_with_key("Tax", order, logger)
 
     @override
     def _parse_coin_usage(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> int:
         return parse_price_with_key(
             "Coin Usage",
-            mail.body,
+            order,
             logger,
             pattern="Coin Usage[^：]*",
         )
@@ -63,36 +69,36 @@ class EnglishOrderParser(OrderParser):
     @override
     def _parse_granted_coins(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> list[GrantedCoin]:
-        return parse_granted_coins(mail.body, logger)
+        return parse_granted_coins(order, logger)
 
     @override
     def _parse_subtotal(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> int:
-        return parse_price_with_key("Subtotal", mail.body, logger)
+        return parse_price_with_key("Subtotal", order, logger)
 
     @override
     def _parse_total_amount(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> int:
-        return parse_price_with_key("Total Amount", mail.body, logger)
+        return parse_price_with_key("Total Amount", order, logger)
 
     @override
     def _parse_total_payment(
         self,
-        mail: Mail,
+        order: str,
         logger: ParseLogger,
     ) -> int:
         return parse_price_with_key(
             "Total Payment",
-            mail.body,
+            order,
             logger,
             pattern="(Payment Total|Total Payment)",
         )
@@ -106,14 +112,35 @@ class EnglishOrderParser(OrderParser):
         return parse_charge(mail, logger)
 
 
+def parse_order(text: str) -> Optional[str]:
+    match = re.search(
+        r"""
+        ^\[Your\ Order\]\r?$\n
+        ^━+\r?$\n
+        (
+            (^([■\*\s].+)?\r?$\n)+
+            ^━+\r?$\n
+        )+
+        """,
+        text,
+        flags=re.VERBOSE | re.MULTILINE,
+    )
+    if match:
+        text = match.group()
+        if "\r\n" in text:
+            text = text.replace("\r\n", "\n")
+        return text
+    return None
+
+
 def parse_purchased_date(
-    body: str,
+    text: str,
 ) -> Optional[datetime.datetime]:
     match = re.search(
         r"^■Purchased Date\s*：\s*"
         r"(?P<year>[0-9]{4})/(?P<month>[0-9]{2})/(?P<day>[0-9]{2})"
         r" (?P<hour>[0-9]{2}):(?P<minute>[0-9]{2}) \((?P<timezone>.+)\)$",
-        body,
+        text,
         flags=re.MULTILINE,
     )
     if match is None:
@@ -135,14 +162,14 @@ def parse_purchased_date(
 
 
 def parse_books(
-    body: str,
+    text: str,
     logger: ParseLogger,
 ) -> list[Book]:
     books: list[Book] = []
     for match in re.finditer(
         r"^■(Title|Item|Title / Item)\s*：\s*(?P<title>.+)$\n"
         r"^■Price\s*：\s*(?P<price>.+)$",
-        body,
+        text,
         flags=re.MULTILINE,
     ):
         book = Book(
@@ -155,14 +182,14 @@ def parse_books(
 
 
 def parse_granted_coins(
-    body: str,
+    text: str,
     logger: ParseLogger,
 ) -> list[GrantedCoin]:
     match = re.search(
         r"^■Granted Coin(\(s\))?\s*：\s*(?P<total>[0-9,]+) [Cc]oin(s|\(s\))$\n"
         r"((?P<items1>(^[^\S\n]*\*.+$\n)+)"
         r"|(?P<items2>(^[^\S\n]*[-┗].+$\n)+))?",
-        body,
+        text,
         flags=re.MULTILINE,
     )
     granted_coins: list[GrantedCoin] = []
@@ -308,7 +335,7 @@ def parse_price(
 
 def parse_price_with_key(
     key: str,
-    body: str,
+    text: str,
     logger: ParseLogger,
     *,
     pattern: Optional[str] = None,
@@ -316,7 +343,7 @@ def parse_price_with_key(
     pattern = pattern or key
     match = re.search(
         rf"^■{pattern}\s*[:：]\s*(?P<value>.+)$",
-        body,
+        text,
         flags=re.MULTILINE,
     )
     if match:
