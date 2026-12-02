@@ -6,7 +6,7 @@ import zoneinfo
 from typing import TYPE_CHECKING, Optional, override
 
 from .order import Book, Charge, GrantedCoin
-from .order_parser import OrderParser, ParseLogger
+from .order_parser import OrderParser, ParseLogger, TargetLanguage
 
 if TYPE_CHECKING:
     from .mail import Mail
@@ -111,6 +111,10 @@ class EnglishOrderParser(OrderParser):
         logger: ParseLogger,
     ) -> Optional[Charge]:
         return parse_charge(order, date, logger)
+
+    @override
+    def _language(self) -> TargetLanguage:
+        return "en"
 
 
 def parse_order(text: str) -> Optional[str]:

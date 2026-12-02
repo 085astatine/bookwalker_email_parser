@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, MutableMapping, Optional
+from typing import TYPE_CHECKING, Any, Literal, MutableMapping, Optional
 
 from .order import Book, Charge, GrantedCoin, Payment
 
@@ -12,21 +12,29 @@ if TYPE_CHECKING:
     from .mail import Mail, MailType
 
 
+TargetLanguage = Literal["jp", "en"]
+
+
 class ParseLogger(logging.LoggerAdapter):
     def __init__(
         self,
         logger: logging.Logger,
         mail_id: int,
+        language: TargetLanguage,
     ) -> None:
         super().__init__(logger)
         self._mail_id = mail_id
+        self._language = language
 
     def process(
         self,
         msg: Any,
         kwargs: MutableMapping[str, Any],
     ) -> tuple[Any, MutableMapping[str, Any]]:
-        return super().process(f"[mail: {self._mail_id}] {msg}", kwargs)
+        return super().process(
+            f"[mail: {self._mail_id}, {self._language}] {msg}",
+            kwargs,
+        )
 
 
 class OrderParser(ABC):
@@ -37,7 +45,11 @@ class OrderParser(ABC):
     ) -> Optional[Payment | Charge]:
         return self._parse_impl(
             mail,
-            ParseLogger(logger or logging.getLogger(__name__), mail.id),
+            ParseLogger(
+                logger or logging.getLogger(__name__),
+                mail.id,
+                self._language(),
+            ),
         )
 
     def _parse_impl(
@@ -201,3 +213,6 @@ class OrderParser(ABC):
         date: datetime.datetime,
         logger: ParseLogger,
     ) -> Optional[Charge]: ...
+
+    @abstractmethod
+    def _language(self) -> TargetLanguage: ...
