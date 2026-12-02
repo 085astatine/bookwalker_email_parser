@@ -26,7 +26,10 @@ class Mail:
 
     def type(self) -> MailType:
         # pre-order payment
-        if "Order Confirmation for Pre-ordered eBooks" in self.subject:
+        if (
+            "Order Confirmation for Pre-ordered eBooks" in self.subject
+            or "予約作品 お支払い完了のお知らせ" in self.subject
+        ):
             return "PreOrderPayment"
         # payment
         if (
