@@ -123,7 +123,7 @@ def parse_order(text: str) -> Optional[str]:
         ^\[Your\ Order\]\r?$\n
         ^━+\r?$\n
         (
-            (^([■\*\s].+)?\r?$\n)+
+            (^([■\* 　].+)?\r?$\n)+
             ^━+\r?$\n
         )+
         """,
@@ -142,11 +142,13 @@ def parse_purchased_date(
     text: str,
 ) -> Optional[datetime.datetime]:
     match = re.search(
-        r"^■Purchased Date\s*：\s*"
-        r"(?P<year>[0-9]{4})/(?P<month>[0-9]{2})/(?P<day>[0-9]{2})"
-        r" (?P<hour>[0-9]{2}):(?P<minute>[0-9]{2}) \((?P<timezone>.+)\)$",
+        r"""
+        ^■Purchased\ Date\ *：\ *
+        (?P<year>[0-9]{4})/(?P<month>[0-9]{2})/(?P<day>[0-9]{2})
+        \ (?P<hour>[0-9]{2}):(?P<minute>[0-9]{2})\ \((?P<timezone>.+)\)$
+        """,
         text,
-        flags=re.MULTILINE,
+        flags=re.VERBOSE | re.MULTILINE,
     )
     if match is None:
         return None
@@ -172,10 +174,12 @@ def parse_books(
 ) -> list[Book]:
     books: list[Book] = []
     for match in re.finditer(
-        r"^■(Title|Item|Title / Item)\s*：\s*(?P<title>.+)$\n"
-        r"^■Price\s*：\s*(?P<price>.+)$",
+        r"""
+        ^■(Title|Item|Title\ /\ Item)\ *：\ *(?P<title>.+)$\n
+        ^■Price\ *：\ *(?P<price>.+)$
+        """,
         text,
-        flags=re.MULTILINE,
+        flags=re.VERBOSE | re.MULTILINE,
     ):
         book = Book(
             title=match.group("title"),
@@ -191,11 +195,16 @@ def parse_granted_coins(
     logger: ParseLogger,
 ) -> list[GrantedCoin]:
     match = re.search(
-        r"^■Granted Coin(\(s\))?\s*：\s*(?P<total>[0-9,]+) [Cc]oin(s|\(s\))$\n"
-        r"((?P<items1>(^[^\S\n]*\*.+$\n)+)"
-        r"|(?P<items2>(^[^\S\n]*[-┗].+$\n)+))?",
+        r"""
+        ^■Granted\ Coin(\(s\))?\ *：\ *(?P<total>[0-9,]+)\ [Cc]oin(s|\(s\))$\n
+        (
+            (?P<items1>(^[ 　]*\*.+$\n)+)
+            |
+            (?P<items2>(^[ 　]*[-┗].+$\n)+)
+        )?
+        """,
         text,
-        flags=re.MULTILINE,
+        flags=re.VERBOSE | re.MULTILINE,
     )
     granted_coins: list[GrantedCoin] = []
     if match is None:
@@ -205,11 +214,13 @@ def parse_granted_coins(
     if match.group("items1"):
         # *Limited Time Coin valid through end of {month}, {year} (JST) : {coin} Coin(s)
         for item_match in re.finditer(
-            r"^\s\*Limited Time Coin valid through end of"
-            r" (?P<month>[A-Z][a-z]+), (?P<year>[0-9]{4}) \(JST\)"
-            r" : (?P<coin>[0-9,]+) Coin\(s\)$",
+            r"""
+            ^[ 　]*\*Limited\ Time\ Coin\ valid\ through\ end\ of
+            \ (?P<month>[A-Z][a-z]+),\ (?P<year>[0-9]{4})\ \(JST\)
+            \ :\ (?P<coin>[0-9,]+)\ Coin\(s\)$
+            """,
             match.group("items1"),
-            flags=re.MULTILINE,
+            flags=re.VERBOSE | re.MULTILINE,
         ):
             coin = int(item_match.group("coin").replace(",", ""))
             year = int(item_match.group("year"))
@@ -232,12 +243,14 @@ def parse_granted_coins(
         # ┗ xxx coins (Valid through end of {month}, {year} JST)  xx%
         # ┗ xxx coin(s) (Valid until the end of {month}, {year} JST)  xx%
         for item_match in re.finditer(
-            r"^\s[-┗] (?P<coin>[0-9,]+) coin(s|\(s\))"
-            r" \(Valid (through|until the) end of"
-            r" (?P<month>[A-Z][a-z]+), (?P<year>[0-9]{4}) JST\)"
-            r"\s*(?P<percent>[0-9]+)%$",
+            r"""
+            ^[ 　][-┗]\ (?P<coin>[0-9,]+)\ coin(s|\(s\))
+            \ \(Valid\ (through|until\ the)\ end\ of
+            \ (?P<month>[A-Z][a-z]+),\ (?P<year>[0-9]{4})\ JST\)
+            [ ]+(?P<percent>[0-9]+)%$
+            """,
             match.group("items2"),
-            flags=re.MULTILINE,
+            flags=re.VERBOSE | re.MULTILINE,
         ):
             coin = int(item_match.group("coin").replace(",", ""))
             year = int(item_match.group("year"))
@@ -275,11 +288,14 @@ def parse_charge(
     logger: ParseLogger,
 ) -> Optional[Charge]:
     match = re.search(
-        r"^■Item\s*:\s*(?P<item>BOOK☆WALKER (期間限定)?コイン [0-9,]+円分).+$\n*"
-        r"^■Amount\s*:\s*(?P<amount>[0-9]+)$\n"
-        r"^■Bonus Coin\s*:\s*(?P<bonus_coin>[0-9,]+)$",
+        r"""
+        ^■Item\ *:\ *(?P<item>BOOK☆WALKER\ (期間限定)?コイン\ [0-9,]+円分).+$\n
+        (^$\n)*
+        ^■Amount\ *:\ *(?P<amount>[0-9]+)$\n
+        ^■Bonus\ Coin\ *:\ *(?P<bonus_coin>[0-9,]+)$
+        """,
         text,
-        flags=re.MULTILINE,
+        flags=re.VERBOSE | re.MULTILINE,
     )
     if match is None:
         logger.error("Failed to parse email as a charge")
