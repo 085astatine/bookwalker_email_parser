@@ -9,6 +9,8 @@ from typing import Optional
 
 import dacite
 
+from .order_parser import TargetLanguage
+
 
 @dataclasses.dataclass(frozen=True)
 class ClientConfig:
@@ -22,6 +24,7 @@ class ClientConfig:
 @dataclasses.dataclass(frozen=True)
 class WorkspaceConfig:
     path: pathlib.Path
+    languages: Optional[list[TargetLanguage]] = None
     enable_log: bool = True
     log_format: str = "%(levelname)s:%(message)s"
 

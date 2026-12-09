@@ -18,10 +18,11 @@ from .order import (
     Payment,
     load_orders_from_json,
     normalize_title,
-    parse_order,
     save_orders_as_json,
 )
+from .order_parser import TargetLanguage
 from .output import output_gnucash, output_json, output_markdown_table, output_titles
+from .parse_order import parse_order
 
 
 def main(
@@ -51,7 +52,11 @@ def main(
         case ParseOption():
             # parse mails into orders
             mails = load_mails(config, logger=logger)
-            orders = parse_orders(mails, logger=logger)
+            orders = parse_orders(
+                mails,
+                languages=config.workspace.languages,
+                logger=logger,
+            )
             save_orders_as_json(config.workspace.orders(), orders)
         case OutputOption():
             # output orders
@@ -266,11 +271,12 @@ def load_mails(
 def parse_orders(
     mails: list[Mail],
     *,
+    languages: Optional[list[TargetLanguage]] = None,
     logger: Optional[logging.Logger] = None,
 ) -> list[Payment | Charge]:
     orders: list[Payment | Charge] = []
     for mail in mails:
-        order = parse_order(mail, logger=logger)
+        order = parse_order(mail, languages=languages, logger=logger)
         if order is not None:
             orders.append(order)
     return orders
